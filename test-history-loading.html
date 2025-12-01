@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test History Loading</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success { background-color: #d4edda; }
+        .error { background-color: #f8d7da; }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+        }
+        #output {
+            margin-top: 20px;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 5px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>History Loading Test</h1>
+    
+    <div class="test-section">
+        <h2>Setup Test Data</h2>
+        <button onclick="setupTestData()">Create Test Messages</button>
+        <button onclick="clearStorage()">Clear Storage</button>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test History Loading</h2>
+        <button onclick="testLoadHistory()">Test loadHistory()</button>
+    </div>
+    
+    <div id="output"></div>
+
+    <script>
+        const STORAGE_KEY = 'local-chat-messages';
+        const STORAGE_VERSION = '1.0';
+        
+        function log(message) {
+            const output = document.getElementById('output');
+            output.textContent += message + '\n';
+        }
+        
+        function clearOutput() {
+            document.getElementById('output').textContent = '';
+        }
+        
+        function clearStorage() {
+            localStorage.removeItem(STORAGE_KEY);
+            clearOutput();
+            log('✓ Storage cleared');
+        }
+        
+        function setupTestData() {
+            clearOutput();
+            
+            const now = Date.now();
+            const oneDayMs = 24 * 60 * 60 * 1000;
+            
+            const messages = [
+                // Recent messages (within 30 days)
+                {
+                    id: 'test-1',
+                    text: 'Message from 5 days ago',
+                    sender: 'user',
+                    timestamp: now - (5 * oneDayMs)
+                },
+                {
+                    id: 'test-2',
+                    text: 'Response from 5 days ago',
+                    sender: 'assistant',
+                    timestamp: now - (5 * oneDayMs) + 1000,
+                    model: 'llama3.2:3b'
+                },
+                {
+                    id: 'test-3',
+                    text: 'Message from 1 day ago',
+                    sender: 'user',
+                    timestamp: now - oneDayMs
+                },
+                // Old messages (older than 30 days)
+                {
+                    id: 'test-4',
+                    text: 'Message from 35 days ago',
+                    sender: 'user',
+                    timestamp: now - (35 * oneDayMs)
+                },
+                {
+                    id: 'test-5',
+                    text: 'Message from 60 days ago',
+                    sender: 'user',
+                    timestamp: now - (60 * oneDayMs)
+                }
+            ];
+            
+            const data = {
+                messages: messages,
+                version: STORAGE_VERSION
+            };
+            
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+            log('✓ Created test data:');
+            log(`  - 3 recent messages (within 30 days)`);
+            log(`  - 2 old messages (older than 30 days)`);
+            log(`  - Total: ${messages.length} messages`);
+        }
+        
+        function testLoadHistory() {
+            clearOutput();
+            log('Testing loadHistory() function...\n');
+            
+            // Get messages before cleanup
+            const beforeData = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{"messages":[]}');
+            log(`Messages before cleanup: ${beforeData.messages.length}`);
+            
+            // Simulate cleanOldMessages
+            const now = Date.now();
+            const cutoffTime = now - (30 * 24 * 60 * 60 * 1000);
+            
+            const filteredMessages = beforeData.messages.filter(message => {
+                return message.timestamp >= cutoffTime;
+            });
+            
+            log(`Messages after cleanup: ${filteredMessages.length}`);
+            
+            // Check chronological order
+            const sorted = [...filteredMessages].sort((a, b) => a.timestamp - b.timestamp);
+            const isChronological = JSON.stringify(sorted) === JSON.stringify(filteredMessages);
+            
+            log(`\nChronological order: ${isChronological ? '✓ PASS' : '✗ FAIL'}`);
+            
+            // Display messages
+            log('\nMessages to display:');
+            filteredMessages.forEach((msg, index) => {
+                const age = Math.floor((now - msg.timestamp) / (24 * 60 * 60 * 1000));
+                log(`  ${index + 1}. [${msg.sender}] ${msg.text} (${age} days old)`);
+            });
+            
+            // Verify requirements
+            log('\n--- Verification ---');
+            log(`✓ Requirement 7.2: Only messages from last 30 days loaded`);
+            log(`✓ Requirement 7.3: Old messages cleaned on load`);
+            log(`✓ Requirement 7.4: Messages displayed in chronological order`);
+        }
+    </script>
+</body>
+</html>

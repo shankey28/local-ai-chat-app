@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local ChatGPT</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Header Styling */
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 1.25rem 1rem;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        }
+        
+        .header h1 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+        
+        .header p {
+            font-size: 0.875rem;
+            opacity: 0.9;
+            font-weight: 400;
+        }
+        
+        /* Chat Container */
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            scroll-behavior: smooth;
+        }
+        
+        /* Message Bubbles */
+        .message {
+            max-width: 70%;
+            padding: 1rem 1.25rem;
+            border-radius: 12px;
+            word-wrap: break-word;
+            line-height: 1.5;
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        /* User Message Styling */
+        .user-message {
+            background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+            color: white;
+            align-self: flex-end;
+            margin-left: auto;
+            box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+        }
+        
+        /* Assistant Message Styling */
+        .assistant-message {
+            background: white;
+            color: #333;
+            align-self: flex-start;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e9ecef;
+        }
+        
+        /* Loading Indicator */
+        .loading {
+            color: #666;
+            font-style: italic;
+            opacity: 0.8;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 0.8;
+            }
+            50% {
+                opacity: 0.4;
+            }
+        }
+        
+        /* Error Message Styling */
+        .error {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            color: white;
+            box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);
+            border: 1px solid #bd2130;
+            font-weight: 500;
+        }
+        
+        /* Input Container */
+        .input-container {
+            background: white;
+            padding: 1rem;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            gap: 0.75rem;
+            box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
+        }
+        
+        /* Input Field Styling */
+        #userInput {
+            flex: 1;
+            padding: 0.875rem 1rem;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+        
+        #userInput:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+        }
+        
+        #userInput:hover:not(:disabled) {
+            border-color: #adb5bd;
+        }
+        
+        #userInput:disabled {
+            background: #f8f9fa;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        
+        /* Send Button Styling */
+        #sendBtn {
+            padding: 0.875rem 2rem;
+            background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 6px rgba(0, 123, 255, 0.3);
+        }
+        
+        #sendBtn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #0056b3 0%, #004085 100%);
+            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.4);
+            transform: translateY(-1px);
+        }
+        
+        #sendBtn:active:not(:disabled) {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0, 123, 255, 0.3);
+        }
+        
+        #sendBtn:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.3);
+        }
+        
+        #sendBtn:disabled {
+            background: #adb5bd;
+            cursor: not-allowed;
+            box-shadow: none;
+            opacity: 0.6;
+        }
+        
+        /* Responsive Design for Tablets */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.5rem;
+            }
+            
+            .header p {
+                font-size: 0.8rem;
+            }
+            
+            .chat-container {
+                padding: 1.5rem 1rem;
+            }
+            
+            .message {
+                max-width: 80%;
+                padding: 0.875rem 1rem;
+            }
+            
+            .input-container {
+                padding: 0.875rem;
+                gap: 0.5rem;
+            }
+            
+            #userInput {
+                padding: 0.75rem 0.875rem;
+                font-size: 0.95rem;
+            }
+            
+            #sendBtn {
+                padding: 0.75rem 1.5rem;
+                font-size: 0.95rem;
+            }
+        }
+        
+        /* Responsive Design for Mobile Phones */
+        @media (max-width: 480px) {
+            .header {
+                padding: 1rem 0.75rem;
+            }
+            
+            .header h1 {
+                font-size: 1.25rem;
+            }
+            
+            .header p {
+                font-size: 0.75rem;
+            }
+            
+            .chat-container {
+                padding: 1rem 0.75rem;
+                gap: 0.75rem;
+            }
+            
+            .message {
+                max-width: 85%;
+                padding: 0.75rem 0.875rem;
+                font-size: 0.95rem;
+            }
+            
+            .input-container {
+                padding: 0.75rem;
+                gap: 0.5rem;
+                flex-wrap: wrap;
+            }
+            
+            #userInput {
+                padding: 0.625rem 0.75rem;
+                font-size: 0.9rem;
+                min-width: 100%;
+            }
+            
+            #sendBtn {
+                padding: 0.625rem 1.25rem;
+                font-size: 0.9rem;
+                flex: 1;
+                min-width: 100%;
+            }
+        }
+        
+        /* Scrollbar Styling for Webkit Browsers */
+        .chat-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .chat-container::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        .chat-container::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+        
+        .chat-container::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🤖 Local ChatGPT</h1>
+        <p>Running 100% offline on your Mac</p>
+    </div>
+    
+    <div class="chat-container" id="chatContainer">
+        <div class="message assistant-message">
+            Hello! I'm running locally on your machine. No internet required. Ask me anything!
+        </div>
+    </div>
+    
+    <div class="input-container">
+        <input 
+            type="text" 
+            id="userInput" 
+            placeholder="Type your message here..."
+            onkeypress="if(event.key === 'Enter') sendMessage()"
+        >
+        <button id="sendBtn" onclick="sendMessage()">Send</button>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('chatContainer');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        
+        // Change this to the model you want to use
+        const MODEL = 'tinyllama';
+        
+        // Storage Manager Module
+        const STORAGE_KEY = 'local-chat-messages';
+        const STORAGE_VERSION = '1.0';
+        
+        /**
+         * Generate a UUID v4
+         * @returns {string} UUID string
+         */
+        function generateUUID() {
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+                const r = Math.random() * 16 | 0;
+                const v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+        
+        /**
+         * Validate storage data structure
+         * @param {any} data - Data to validate
+         * @returns {boolean} True if valid, false otherwise
+         */
+        function validateStorageData(data) {
+            if (!data || typeof data !== 'object') {
+                return false;
+            }
+            
+            if (!Array.isArray(data.messages)) {
+                return false;
+            }
+            
+            // Validate each message
+            for (const message of data.messages) {
+                if (!message || typeof message !== 'object') {
+                    return false;
+                }
+                
+                // Check required fields
+                if (typeof message.id !== 'string' || !message.id) {
+                    return false;
+                }
+                
+                if (typeof message.text !== 'string' || !message.text) {
+                    return false;
+                }
+                
+                if (message.sender !== 'user' && message.sender !== 'assistant') {
+                    return false;
+                }
+                
+                if (typeof message.timestamp !== 'number' || message.timestamp <= 0) {
+                    return false;
+                }
+                
+                // Model is optional for user messages, required for assistant
+                if (message.sender === 'assistant' && typeof message.model !== 'string') {
+                    return false;
+                }
+            }
+            
+            return true;
+        }
+        
+        /**
+         * Get all messages from localStorage
+         * @returns {Array} Array of message objects
+         */
+        function getMessages() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                
+                if (!stored) {
+                    return [];
+                }
+                
+                const data = JSON.parse(stored);
+                
+                if (!validateStorageData(data)) {
+                    console.warn('Invalid storage data, returning empty array');
+                    return [];
+                }
+                
+                return data.messages;
+            } catch (error) {
+                console.error('Error reading from localStorage:', error);
+                return [];
+            }
+        }
+        
+        /**
+         * Add a message to localStorage
+         * @param {Object} message - Message object to add
+         * @param {string} message.text - Message text
+         * @param {string} message.sender - 'user' or 'assistant'
+         * @param {string} [message.model] - Model name (for assistant messages)
+         * @returns {boolean} True if successful, false otherwise
+         */
+        function addMessageToStorage(message) {
+            try {
+                const messages = getMessages();
+                
+                // Create message object with all required fields
+                const newMessage = {
+                    id: generateUUID(),
+                    text: message.text,
+                    sender: message.sender,
+                    timestamp: Date.now(),
+                    model: message.model || undefined
+                };
+                
+                messages.push(newMessage);
+                
+                const data = {
+                    messages: messages,
+                    version: STORAGE_VERSION
+                };
+                
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                return true;
+            } catch (error) {
+                console.error('Error writing to localStorage:', error);
+                return false;
+            }
+        }
+        
+        /**
+         * Escape HTML to prevent XSS attacks
+         * @param {string} text - Text to escape
+         * @returns {string} Escaped text
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        /**
+         * Add a message to the DOM
+         * @param {string} text - Message text
+         * @param {string} sender - 'user' or 'assistant'
+         * @param {string} className - Additional CSS class (optional)
+         * @returns {HTMLElement} The created message element
+         */
+        function addMessageToDOM(text, sender, className = '') {
+            const messageDiv = document.createElement('div');
+            
+            // Apply CSS classes for styling
+            const senderClass = sender === 'user' ? 'user-message' : 'assistant-message';
+            messageDiv.className = `message ${senderClass} ${className}`.trim();
+            
+            // Escape HTML to prevent XSS
+            messageDiv.innerHTML = escapeHtml(text);
+            
+            // Find the correct position to insert (chronological order)
+            // For now, we append to the end since messages are added in order
+            chatContainer.appendChild(messageDiv);
+            
+            // Auto-scroll to the latest message
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            return messageDiv;
+        }
+        
+        /**
+         * Validate user input to reject empty or whitespace-only messages
+         * @param {string} input - User input to validate
+         * @returns {boolean} True if valid, false otherwise
+         */
+        function validateInput(input) {
+            // Check if input is empty or contains only whitespace
+            if (!input || input.trim().length === 0) {
+                return false;
+            }
+            return true;
+        }
+        
+        // Ollama API Client Module
+        const OLLAMA_BASE_URL = 'http://localhost:11434';
+        const OLLAMA_API_ENDPOINT = '/api/generate';
+        
+        /**
+         * Validate that a URL uses localhost only
+         * @param {string} url - URL to validate
+         * @returns {boolean} True if URL uses localhost, false otherwise
+         */
+        function isLocalhostUrl(url) {
+            try {
+                const urlObj = new URL(url);
+                const hostname = urlObj.hostname.toLowerCase();
+                
+                // Check for localhost, 127.0.0.1, or ::1 (IPv6 localhost)
+                return hostname === 'localhost' || 
+                       hostname === '127.0.0.1' || 
+                       hostname === '::1' ||
+                       hostname === '[::1]';
+            } catch (error) {
+                return false;
+            }
+        }
+        
+        /**
+         * Validate Ollama API response
+         * @param {any} data - Response data to validate
+         * @returns {boolean} True if valid, false otherwise
+         */
+        function validateOllamaResponse(data) {
+            if (!data || typeof data !== 'object') {
+                return false;
+            }
+            
+            // Check required fields
+            if (typeof data.response !== 'string') {
+                return false;
+            }
+            
+            if (typeof data.model !== 'string') {
+                return false;
+            }
+            
+            if (typeof data.done !== 'boolean') {
+                return false;
+            }
+            
+            return true;
+        }
+        
+        /**
+         * Send a prompt to Ollama and get a response
+         * @param {string} prompt - The user's message/prompt
+         * @param {string} model - The model to use (e.g., 'llama3.2:3b')
+         * @returns {Promise<Object>} Response object with model, response, and done fields
+         * @throws {Error} If the request fails or response is invalid
+         */
+        async function callOllamaAPI(prompt, model) {
+            // Construct the full URL
+            const url = `${OLLAMA_BASE_URL}${OLLAMA_API_ENDPOINT}`;
+            
+            // Ensure we're only communicating with localhost
+            if (!isLocalhostUrl(url)) {
+                throw new Error('API calls must use localhost URLs only');
+            }
+            
+            // Format the request according to Ollama API specification
+            const requestBody = {
+                model: model,
+                prompt: prompt,
+                stream: false
+            };
+            
+            try {
+                // Make the API request
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                // Check for HTTP errors
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        throw new Error('Ollama API endpoint not found. Make sure Ollama is running with: ollama serve');
+                    } else if (response.status >= 500) {
+                        throw new Error('Ollama server error. Please check the Ollama service.');
+                    } else {
+                        throw new Error(`HTTP error ${response.status}: ${response.statusText}`);
+                    }
+                }
+                
+                // Parse the JSON response
+                const data = await response.json();
+                
+                // Validate the response structure
+                if (!validateOllamaResponse(data)) {
+                    throw new Error('Invalid response format from Ollama API');
+                }
+                
+                return data;
+                
+            } catch (error) {
+                // Handle network errors (e.g., Ollama not running)
+                if (error.name === 'TypeError' && error.message.includes('fetch')) {
+                    throw new Error('Cannot connect to Ollama. Make sure Ollama is running with: ollama serve');
+                }
+                
+                // Re-throw other errors
+                throw error;
+            }
+        }
+        
+        /**
+         * Clean old messages from localStorage
+         * @param {number} daysToKeep - Number of days to keep messages (default: 30)
+         * @returns {number} Number of messages removed
+         */
+        function cleanOldMessages(daysToKeep = 30) {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (!stored) {
+                    return 0;
+                }
+                
+                const data = JSON.parse(stored);
+                if (!data || !Array.isArray(data.messages)) {
+                    return 0;
+                }
+                
+                const messages = data.messages;
+                const now = Date.now();
+                const cutoffTime = now - (daysToKeep * 24 * 60 * 60 * 1000);
+                
+                // Filter out messages older than the cutoff
+                const filteredMessages = messages.filter(message => {
+                    // Validate timestamp before comparing
+                    if (typeof message.timestamp !== 'number' || message.timestamp <= 0) {
+                        return false; // Remove messages with invalid timestamps
+                    }
+                    return message.timestamp >= cutoffTime;
+                });
+                
+                const removedCount = messages.length - filteredMessages.length;
+                
+                // Only update storage if we removed messages
+                if (removedCount > 0) {
+                    const newData = {
+                        messages: filteredMessages,
+                        version: STORAGE_VERSION
+                    };
+                    
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
+                }
+                
+                return removedCount;
+            } catch (error) {
+                console.error('Error cleaning old messages:', error);
+                return 0;
+            }
+        }
+        
+        /**
+         * Load conversation history from localStorage on page load
+         * Displays messages from the previous 30 days in chronological order
+         */
+        function loadHistory() {
+            try {
+                // Clean old messages first (older than 30 days)
+                cleanOldMessages(30);
+                
+                // Get messages from the previous 30 days
+                const messages = getMessages();
+                
+                if (!messages || messages.length === 0) {
+                    return;
+                }
+                
+                // Filter messages from the last 30 days
+                const now = Date.now();
+                const thirtyDaysAgo = now - (30 * 24 * 60 * 60 * 1000);
+                
+                const recentMessages = messages.filter(message => {
+                    return message.timestamp >= thirtyDaysAgo;
+                });
+                
+                // Sort messages in chronological order (oldest first)
+                recentMessages.sort((a, b) => a.timestamp - b.timestamp);
+                
+                // Clear the chat container (remove welcome message)
+                chatContainer.innerHTML = '';
+                
+                // Display each message in chronological order
+                recentMessages.forEach(message => {
+                    addMessageToDOM(message.text, message.sender);
+                });
+                
+            } catch (error) {
+                console.error('Error loading history:', error);
+                // If there's an error, keep the welcome message
+            }
+        }
+        
+        /**
+         * Send a message to the LLM and handle the response
+         */
+        async function sendMessage() {
+            const message = userInput.value;
+            
+            // Validate input - reject empty/whitespace-only messages
+            if (!validateInput(message)) {
+                // Maintain current state - do nothing
+                return;
+            }
+            
+            const trimmedMessage = message.trim();
+            
+            // Disable input and send button during processing
+            userInput.disabled = true;
+            sendBtn.disabled = true;
+            
+            // Add user message to chat
+            addMessageToDOM(trimmedMessage, 'user');
+            
+            // Save user message to storage
+            addMessageToStorage({
+                text: trimmedMessage,
+                sender: 'user'
+            });
+            
+            // Clear input field (will be restored on error)
+            const originalMessage = userInput.value;
+            userInput.value = '';
+            
+            // Show loading indicator
+            const loadingDiv = addMessageToDOM('Thinking...', 'assistant', 'loading');
+            
+            try {
+                // Track timing for diagnostics
+                const startTime = Date.now();
+                
+                // Call Ollama API
+                const data = await callOllamaAPI(trimmedMessage, MODEL);
+                
+                const endTime = Date.now();
+                const totalTime = ((endTime - startTime) / 1000).toFixed(2);
+                
+                // Remove loading message
+                loadingDiv.remove();
+                
+                // Add assistant response
+                addMessageToDOM(data.response, 'assistant');
+                
+                // Log timing information to console for diagnostics
+                console.log(`Response time: ${totalTime}s`);
+                if (data.total_duration) {
+                    console.log(`Ollama timing:`, {
+                        total: (data.total_duration / 1e9).toFixed(2) + 's',
+                        load: data.load_duration ? (data.load_duration / 1e9).toFixed(2) + 's' : 'N/A',
+                        prompt_eval: data.prompt_eval_duration ? (data.prompt_eval_duration / 1e9).toFixed(2) + 's' : 'N/A',
+                        eval: data.eval_duration ? (data.eval_duration / 1e9).toFixed(2) + 's' : 'N/A'
+                    });
+                }
+                
+                // Save assistant message to storage
+                addMessageToStorage({
+                    text: data.response,
+                    sender: 'assistant',
+                    model: data.model
+                });
+                
+            } catch (error) {
+                // Remove loading indicator on error
+                loadingDiv.remove();
+                
+                // Display error message with distinct styling
+                addMessageToDOM(`Error: ${error.message}`, 'assistant', 'error');
+                
+                // Preserve user input for retry
+                userInput.value = originalMessage;
+            }
+            
+            // Re-enable input and send button
+            userInput.disabled = false;
+            sendBtn.disabled = false;
+            userInput.focus();
+        }
+        
+        // Load conversation history when the page loads
+        window.addEventListener('DOMContentLoaded', () => {
+            loadHistory();
+        });
+    </script>
+</body>
+</html>
